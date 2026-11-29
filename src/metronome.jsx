@@ -819,6 +819,10 @@ const BeatRow = ({ metro }) => {
     onPointerCancel: () => { drag.onPointerCancel(); closeMenu(); },
   };
   const panelBg = vintage ? (k.frame.background || '#3a2410') : 'var(--panel-bg)';
+  // 처음 한 번만: 박 원 숨은 동작 안내 (톡 · 꾹 · 끌기). 설정 ④ '박 원 사용법 다시 보기'로 다시 띄움
+  const [hint, setHint] = useState(() => { try { return localStorage.getItem('vt.hint.beat') !== '1'; } catch (_) { return false; } });
+  useEffect(() => { const f = () => setHint(true); window.addEventListener('vt-hint-beat', f); return () => window.removeEventListener('vt-hint-beat', f); }, []);
+  const closeHint = (e) => { e.stopPropagation(); setHint(false); vtSave('vt.hint.beat', '1'); haptic(8); };
   return (
     <div ref={ref} {...handlers} className={`relative w-full flex-1 min-h-0 rounded-[28px] flex flex-col items-center justify-center select-none ${vintage ? '' : 't-panel'}`}
       style={{ ...drag.style, cursor: 'pointer', ...(vintage ? k.frame : {}) }} aria-label="박 원 (위아래로 끌어 빠르기, 빈 곳 누르면 시작/정지, 원 톡 = 소리 바꾸기, 원 꾹 = 박 나누기)">
@@ -863,6 +867,17 @@ const BeatRow = ({ metro }) => {
           );
         })}
       </div>
+      {hint && (
+        <div className="absolute inset-0 z-40 rounded-[28px] flex flex-col justify-center gap-2 px-5 py-3" style={{ background: 'rgba(0,0,0,.78)', backdropFilter: 'blur(2px)' }}
+          onPointerDown={e => e.stopPropagation()} onPointerUp={closeHint}>
+          {[['👆', '원 톡', '박 소리 바꾸기 (기본 → 다른 소리 → 소리 없음)'], ['✋', '원 꾹 누르기', '박 나누기 (♩ ♫ 셋잇단 ♬ 중 밀어서 고르기)'], ['↕', '오른쪽 끝 위아래로 끌기', '빠르기 바꾸기'], ['▶', '빈 곳 톡', '시작 / 정지']].map(([ic, a, d]) => (
+            <div key={a} className="flex items-center gap-3 text-white">
+              <span className="w-8 text-center text-xl shrink-0">{ic}</span>
+              <span className="flex flex-col leading-tight"><b className="text-[13px]">{a}</b><span className="text-[11px] opacity-75">{d}</span></span>
+            </div>))}
+          <span className="self-center mt-1 text-[11px] font-black px-3 py-1 rounded-full" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>알겠어요 (톡)</span>
+        </div>
+      )}
       {/* 꾹 누른 박: 둘레에 음표 4개 (밀어서 놓으면 선택, 가운데서 놓으면 취소) */}
       {menu && (
         <div className="absolute inset-0 z-20 pointer-events-none rounded-[28px]" style={{ background: 'rgba(0,0,0,.45)' }}>
@@ -916,7 +931,7 @@ const MetroControls = ({ metro, withRec, scale = 1 }) => {   // scale: 판 전�
   const press = (d) => ({ onPointerDown: () => handlePressStart(d), onPointerUp: handlePressEnd, onPointerLeave: handlePressEnd, style: { touchAction: 'none' } });
   const knob = vintage ? skin.knob : null;
   const c = !!recorder;   // 녹음 칸이 붙으면 4칸 → 조금씩 줄임
-  const btn = (extra) => ({ className: `${c ? 'w-9 h-9' : 'w-11 h-11'} rounded-full flex items-center justify-center active:scale-90 shrink-0 ${vintage ? '' : 't-chip'}`, ...extra });
+  const btn = (extra) => ({ className: `hit ${c ? 'w-9 h-9' : 'w-11 h-11'} rounded-full flex items-center justify-center active:scale-90 shrink-0 ${vintage ? '' : 't-chip'}`, ...extra });
   const ink = 'var(--ink)', lab = vintage ? (lum(skin.dial.sub) < 0.4 && lum(skin.label) > 0.5 ? skin.label : skin.dial.sub) : '#6b7280';
   const [sigOpen, setSigOpen] = useState(false);
   const Label = ({ c, children }) => <span className={`${scale < 1 ? 'text-[9px]' : 'text-[10px]'} font-black tracking-widest flex items-center gap-1`} style={{ color: c || lab }}>{children}</span>;
@@ -946,7 +961,7 @@ const MetroControls = ({ metro, withRec, scale = 1 }) => {   // scale: 판 전�
           <span {...drag} className="font-black leading-none font-mono px-1" style={{ ...drag.style, fontSize: c ? 30 : 34, color: vintage ? skin.label : ink, fontFamily: vintage ? 'Georgia,serif' : undefined }} aria-label="끌어서 빠르기">{bpm}</span>
           <button {...btn({ ...press(1), 'aria-label': 'BPM 올리기', style: { ...press(1).style, ...(knob || {}) } })}><Plus size={c ? 12 : 14} className="pointer-events-none" style={{ color: knob ? knob.color : '#9ca3af' }}/></button>
         </div>
-        <button onClick={tapTempo} className="text-[10px] font-black px-2.5 py-0.5 rounded-full t-chip" style={{ color: vintage ? skin.label : 'var(--ink2)' }}>TAP</button>
+        <button onClick={tapTempo} className="hit text-[10px] font-black px-2.5 py-0.5 rounded-full t-chip" style={{ color: vintage ? skin.label : 'var(--ink2)' }}>TAP</button>
       </div>
       <span className="w-px self-stretch" style={{ background: 'var(--chip-border)' }}/>
       {/* 시작 */}

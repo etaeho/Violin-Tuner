@@ -49,7 +49,7 @@
   - **가로 모드**: 설정 ① '화면 회전' `settings.rotate` = portrait(기본, 세로 고정) · auto(자동 회전) · landscape(가로 고정) → app.jsx가 `VTNative.setOrientation`(MainActivity requestedOrientation) 호출. 화면이 돌아도 앱이 다시 켜지지 않음(AndroidManifest configChanges). `useLandscape()`(core.jsx, 가로가 더 길고 높이 600 미만) → app.jsx 아래 탭 줄을 **왼쪽 세로 막대**로 · 내용 폭 전체 / 1번 탭은 **같은 layout1 순서로 두 칸**(왼쪽 3 = 'group 음정' 블록, 오른쪽 2 = 템포·녹음 블록, 벨트 `compact` · 조작판 0.66배, 그래프·박 원 비율 가중치는 끔) / 1번 탭 위 줄(A4 · 범위 · 녹음 · 설정 · 처음값)은 **왼쪽 탭 막대 아래쪽에 세로로**(Tuner `active`일 때 포털, `ChipDropdown side` = 목록이 버튼 오른쪽에), 막대의 탭 아이콘은 위쪽부터 / 지판은 **눕힘**(위 E현 → 아래 G현, 왼쪽 개방현 → 오른쪽 높은 포지션, `renderCell(s, pos, horiz)` 공용). 다른 탭은 아직 가로 전용 배치 없음
   - **배터리 절약 규칙**(측정: 튜너 탭 연주 중 CPU 52%→26%, 다른 탭 30%→12%, 조용할 때 8%→4.5%): ① app.jsx는 **지금 보는 탭만 그림**(보이지 않는 탭은 마운트 안 함) ② 튜너 화면 갱신은 **40ms마다(초당 약 25번) 또는 음이 바뀔 때만**(`uiRef`, currentNote·closestString은 바뀔 때만 set) ③ `useSpring`·`useRollSpring`은 **도착하면 프레임 루프를 쉬고** 다시 그려질 때 깨어남 ④ 메트로놈을 멈추면 소리 엔진 `suspend`(녹음이 `getMetroCtx`로 쓰는 동안은 유지, `setRecordTap(null)`에서 놓음) ⑤ 조용할 때(문 닫힘·표시 음 없음) 피치 분석은 3프레임에 한 번 ⑥ LivePitchGraph는 점·박 줄이 없으면 다시 그리지 않음 ⑦ 벨트는 화면 밖 칸을 건드리지 않고 글자 크기는 `transform: scale`(레이아웃 재계산 없음). 새 기능도 매 프레임 setState·항상 도는 rAF를 만들지 말 것
   - 앱 시작 때 3초 자동 소음 측정 `autoCalibrate`(설정 `autoCalib`), 결과는 하위 30% 레벨 + 10dB, −70~−35dB
-- `vendor/` — React/ReactDOM/Lucide/Babel 고정 버전. Tailwind만 CDN.
+- `vendor/` — React/ReactDOM/Lucide/Babel 고정 버전 + `tailwind.css`(미리 만든 Tailwind, **인터넷 없이도 화면 정상**). CI(android.yml)가 빌드 전에 `tools/tailwind-in.css` → `vendor/tailwind.css`를 다시 만듦(src/*.jsx에 쓴 클래스만). 로컬에서 새 클래스 확인하려면 `npx tailwindcss@3.4.17 -i tools/tailwind-in.css -o vendor/tailwind.css --content "src/*.jsx,index.html" --minify`
 - `manifest.json`, `sw.js`, `icons/` — PWA 리소스
 - `app/` — 안드로이드 네이티브 껍데기 (Kotlin, WebView). 빌드 시 위 웹 파일들을 assets로 복사해서
   `https://appassets.androidplatform.net/index.html` 로 띄움. 마이크 권한(RECORD_AUDIO)을 WebView에 연결.
@@ -69,5 +69,8 @@
 - 이 클라우드 환경에는 Android SDK가 없어 로컬 빌드 불가. 빌드 검증은 GitHub Actions 결과로 확인.
 - `app/debug.keystore`는 업데이트 설치용 고정 디버그 키. 삭제/재생성하면 폰에서 앱을 지우고 다시 깔아야 함.
 - React/ReactDOM/Lucide/Babel은 `vendor/`에 버전 고정으로 포함 (CDN `@latest` 쓰지 말 것 — lucide-react 1.x는 UMD 빌드가 없어 앱이 로딩화면에서 멈췄었음).
-- Tailwind만 CDN 사용 → 첫 실행 시 인터넷 필요.
+- Tailwind CDN은 없앰(`vendor/tailwind.css`). sw.js 캐시 v9.
+- **누르는 영역**: 작은 버튼엔 `hit` 클래스(theme.css, 보이는 크기는 그대로 누르는 영역만 44px 이상)
+- **박 원 사용법 안내**: 처음 한 번 박 원 위에 덮개(`vt.hint.beat`), 설정 ④ '박 원 사용법 다시 보기'로 다시 띄움(`vt-hint-beat` 이벤트)
+- **반응 속도**(설정 ③ 맨 위): 차분하게 = 확정 8·안정화 450ms(기본) / 빠르게 = 4·150ms
 - 로딩 중 JS 에러가 나면 로딩화면에 빨간 글씨로 표시됨.

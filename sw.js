@@ -1,5 +1,5 @@
 // 버전 올리면 예전 캐시 삭제됨
-const CACHE = 'violin-tuner-v8';
+const CACHE = 'violin-tuner-v9';
 
 const PRECACHE = [
   './',
@@ -22,7 +22,7 @@ const PRECACHE = [
   'vendor/react-dom.production.min.js',
   'vendor/lucide-react.min.js',
   'vendor/babel.min.js',
-  'https://cdn.tailwindcss.com',
+  'vendor/tailwind.css',
 ];
 
 self.addEventListener('install', (e) => {

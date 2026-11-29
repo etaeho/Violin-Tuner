@@ -1462,6 +1462,20 @@ const SettingsSheet = ({ tuner, metro, onClose: closeSheet, layoutTab = 't1' }) 
         </Section>
 
         <Section title="③ 소리 감지">
+          {/* 반응 속도: 차분하게(롱톤 · 개방현 맞추기) / 빠르게(빠른 패시지) — 확정 프레임 · 안정화를 한 번에 */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold" style={{ color: 'var(--ink)' }}>반응 속도</span>
+            <div className="grid grid-cols-2 gap-2">
+              {[['calm', '차분하게', '롱톤 · 현 맞추기', 8, 450], ['fast', '빠르게', '빠른 패시지', 4, 150]].map(([id, nm, sub, sf, st]) => {
+                const on = S.stableFrames === sf && S.steadyMs === st;
+                return <button key={id} onClick={() => { updateSettings({ stableFrames: sf, steadyMs: st }); haptic(8); }}
+                  className="t-chip rounded-2xl py-2.5 flex flex-col items-center leading-tight"
+                  style={on ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : { color: 'var(--ink)' }}>
+                  <span className="text-sm font-black">{nm}</span><span className="text-[10px] font-bold opacity-70">{sub}</span>
+                </button>; })}
+            </div>
+            <span className="text-[10px] text-gray-600 leading-snug">차분하게 = 숫자 · 바늘이 덜 흔들림 / 빠르게 = 짧은 음도 바로 따라감. 아래 '확정 프레임' · '안정화'로 직접 조절할 수도 있어요.</span>
+          </div>
           {!isStarted ? (
             <button onClick={ensureMic}
               className="flex items-center justify-center gap-2 py-3 rounded-full bg-[#4afc9d]/10 border border-[#4afc9d]/30 text-[#4afc9d] text-sm font-bold">
@@ -1551,6 +1565,7 @@ const SettingsSheet = ({ tuner, metro, onClose: closeSheet, layoutTab = 't1' }) 
             <BackupSection/>
             <p className="text-xs text-gray-500 leading-relaxed">Violin Tuner — 모든 기록은 이 폰 안에만 저장됩니다.</p>
             <button onClick={() => { updateSettings({ onboarded: false }); save(); }} className="self-start text-xs font-bold text-[#4afc9d]">처음 안내 다시 보기</button>
+            <button onClick={() => { try { localStorage.removeItem('vt.hint.beat'); } catch (_) {} window.dispatchEvent(new Event('vt-hint-beat')); haptic(8); save(); }} className="self-start text-xs font-bold text-[#4afc9d]">박 원 사용법 다시 보기</button>
           </Fold>
         </Section>
 
@@ -1696,11 +1711,11 @@ const Tuner = ({ tuner, metro, openSettings, active = true }) => {   // active: 
         <RecChip/>
         <div className="flex gap-2">
           <button onClick={() => { openSettings?.('t1'); haptic(8); }}
-            className="flex items-center gap-1.5 t-chip px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap active:scale-95 transition-transform shadow-md text-gray-300">
+            className="hit flex items-center gap-1.5 t-chip px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap active:scale-95 transition-transform shadow-md text-gray-300">
             <SlidersHorizontal size={13} className="text-[#4afc9d]"/> 설정
           </button>
           <button onClick={handleReset}
-            className="text-gray-400 active:rotate-180 transition-all duration-500 t-chip p-2 rounded-full shadow-md">
+            className="hit text-gray-400 active:rotate-180 transition-all duration-500 t-chip p-2 rounded-full shadow-md">
             <RotateCcw size={14}/>
           </button>
         </div>

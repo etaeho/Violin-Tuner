@@ -304,7 +304,7 @@ const RecSettings = ({ S, updateSettings }) => (
       <div className="flex gap-1 p-1 rounded-full t-chip shrink-0">
         {[[0, '없음'], [3, '3초'], [5, '5초'], [10, '10초']].map(([v, name]) => (
           <button key={v} onClick={() => { updateSettings({ recDelay: v }); haptic(6); }}
-            className="px-2 py-1 rounded-full text-[11px] font-black"
+            className="hit px-2.5 py-1.5 rounded-full text-[12px] font-black"
             style={(S.recDelay || 0) === v ? { background: 'var(--accent)', color: '#000' } : { color: 'var(--ink2)' }}>{name}</button>
         ))}
       </div>
@@ -620,7 +620,7 @@ const RecChip = () => {
   const { rec, count, elapsed } = recorder;
   return (
     <button onClick={recorder.toggle} aria-label={rec ? '녹음 정지' : '녹음 시작'}
-      className="t-chip rounded-full flex items-center gap-1 px-2 py-1.5 text-[11px] font-black shrink-0"
+      className="hit t-chip rounded-full flex items-center gap-1 px-2 py-1.5 text-[11px] font-black shrink-0"
       style={rec || count ? { color: '#ef4444', borderColor: '#ef4444' } : { color: 'var(--ink2)' }}>
       {rec ? <Square size={9} fill="currentColor"/> : <span className="w-2 h-2 rounded-full bg-[#ef4444]"/>}
       {rec ? <span className="font-mono">{recDur(elapsed)}</span> : count ? count.left : <span>녹음</span>}

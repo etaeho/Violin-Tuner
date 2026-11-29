@@ -27,6 +27,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Build Tailwind CSS (앱 안에 넣어 인터넷 없이도 화면이 깨지지 않게)
+        run: npx --yes tailwindcss@3.4.17 -i tools/tailwind-in.css -o vendor/tailwind.css --content "src/*.jsx,index.html" --minify
+
       - name: Build debug APK
         run: |
           chmod +x gradlew

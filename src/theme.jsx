@@ -309,8 +309,8 @@ const ChipDropdown = ({ value, options, onPick, render, renderItem, ariaLabel, c
   return (
     <>
       <button ref={btnRef} onClick={openList} aria-label={ariaLabel} aria-expanded={open}
-        className={side ? `flex flex-col items-center t-chip px-1 py-1 rounded-xl text-[10px] font-bold w-[52px] shrink-0 active:scale-95 ${className}`
-          : `flex items-center gap-1.5 t-chip px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 active:scale-95 transition-transform shadow-md ${className}`}>
+        className={side ? `hit flex flex-col items-center t-chip px-1 py-1 rounded-xl text-[10px] font-bold w-[52px] shrink-0 active:scale-95 ${className}`
+          : `hit flex items-center gap-1.5 t-chip px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 active:scale-95 transition-transform shadow-md ${className}`}>
         {render(value)}{!side && <ChevronDown size={12} className="opacity-50 -mr-1"/>}
       </button>
       {open && ReactDOM.createPortal(

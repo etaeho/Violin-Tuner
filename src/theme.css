@@ -114,3 +114,7 @@
 :root[data-theme="light"] .shadow-md { box-shadow: 0 2px 10px rgba(0,0,0,.06); }
 :root[data-theme="light"] input[type="range"] { background: #d4d4d8; }
 :root[data-theme="light"] input[type="range"]::-webkit-slider-thumb { background: #059669; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+
+/* 누르는 영역 넓히기: 보이는 모양은 그대로, 투명 여백으로 최소 44px (바이올린을 든 채 누르기 쉽게) */
+.hit { position: relative; }
+.hit::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
