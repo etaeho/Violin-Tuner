@@ -40,6 +40,25 @@ const recDb = (() => {
 
 const recDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const fmtRecDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// 내보내기 = MP3 (어느 음악 앱에서나 열림). 인코더(vendor/lame.min.js, lamejs 1.2.1)는 처음 내보낼 때만 불러옴
+const loadLame = () => window.lamejs ? Promise.resolve(window.lamejs) : new Promise((res, rej) => {
+  const sc = document.createElement('script'); sc.src = 'vendor/lame.min.js'; sc.onload = () => res(window.lamejs); sc.onerror = rej; document.head.appendChild(sc);
+});
+const blobToMp3 = async (blob) => {
+  const lame = await loadLame();
+  const SR = 44100;
+  const ab = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await blob.arrayBuffer());
+  const n = ab.length, chs = []; for (let c = 0; c < ab.numberOfChannels; c++) chs.push(ab.getChannelData(c));
+  const pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) { let v = 0; for (const ch of chs) v += ch[i]; v /= chs.length; pcm[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))); }
+  const enc = new lame.Mp3Encoder(1, ab.sampleRate, 128), out = [];
+  for (let i = 0, k = 0; i < n; i += 1152, k++) {
+    const b = enc.encodeBuffer(pcm.subarray(i, i + 1152)); if (b.length) out.push(b);
+    if (k % 200 === 199) await new Promise(r => setTimeout(r, 0));   // 화면이 멈추지 않게 잠깐씩 쉼
+  }
+  const f = enc.flush(); if (f.length) out.push(f);
+  return new Blob(out, { type: 'audio/mpeg' });
+};
 const blobToBase64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 const recExt = (mime) => mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
 
@@ -266,13 +285,16 @@ const useRecorder = (tuner, metro, notify) => {
   // ── 내보내기 · 삭제 ──
   const exportItem = async (item) => {
     const d = new Date(item.at);
-    const name = `violin-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.${recExt(item.mime)}`;
+    const base = `violin-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+    let blob = item.blob, name = `${base}.${recExt(item.mime)}`, mime = item.mime.split(';')[0];
+    try { notify?.('🎵 MP3로 바꾸는 중…'); blob = await blobToMp3(item.blob); name = `${base}.mp3`; mime = 'audio/mpeg'; }
+    catch (_) { notify?.('MP3로 바꾸지 못해 원래 형식으로 저장합니다'); }
     if (window.VTNative?.saveAudio) {
       window.__vtSaved = (ok) => notify?.(ok ? '📁 녹음 파일을 저장했습니다' : '저장을 취소했습니다');
-      window.VTNative.saveAudio(name, item.mime.split(';')[0], await blobToBase64(item.blob));
+      window.VTNative.saveAudio(name, mime, await blobToBase64(blob));
     } else {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(item.blob); a.download = name; a.click();
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
   };
@@ -344,11 +366,11 @@ const RecPlayer = ({ it, recorder }) => {
   const bins = [];
   if (tr) { const n = Math.max(1, Math.ceil(dur / 500)); for (let i = 0; i < n; i++) bins.push([]); tr.pts.forEach(q => { const i = Math.min(bins.length - 1, Math.floor(q[0] / 500)); bins[i].push(q[1]); }); }
   const seekFrom = (e, a, b) => { const r = e.currentTarget.getBoundingClientRect(); recorder.seekMs(a + ((e.clientX - r.left) / r.width) * (b - a)); };
-  // 손가락으로 끌기: 그래프 = 화면을 밀듯이(오른쪽으로 끌면 뒤로, 왼쪽으로 끌면 앞으로), 막대 = 손가락 위치로 바로 이동
+  // 손가락으로 끌기: 그래프·막대 모두 오른쪽으로 끌면 뒤 시간(앞으로 감기), 왼쪽 = 되감기. 막대는 손가락 위치로 바로 이동
   const dragRef = useRef(null);
   const graphDrag = {
     onPointerDown: (e) => { dragRef.current = { x: e.clientX, pos: p.pos, moved: false, w: e.currentTarget.getBoundingClientRect().width, win: W }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} },
-    onPointerMove: (e) => { const d = dragRef.current; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 4) d.moved = true; if (d.moved) recorder.seekMs(d.pos - (dx / d.w) * d.win); },
+    onPointerMove: (e) => { const d = dragRef.current; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 4) d.moved = true; if (d.moved) recorder.seekMs(d.pos + (dx / d.w) * d.win); },
     onPointerUp: (e) => { const d = dragRef.current; dragRef.current = null; if (d && !d.moved) seekFrom(e, w0, w1); },
     onPointerCancel: () => { dragRef.current = null; },
     style: { touchAction: 'none' },
@@ -511,7 +533,7 @@ const RecordTab = ({ recorder, tuner, metro }) => {
           {!today.length && <p className="text-xs text-gray-500 text-center py-4">오늘 녹음이 아직 없습니다.</p>}
           {today.map(it => <RecItem key={it.id} it={it} recorder={recorder} dateLabel="time"/>)}
         </div>
-        <p className="text-[10px] text-gray-600 leading-snug px-1">녹음은 이 폰 안에만 보관됩니다. ⬇ 버튼으로 파일(webm)로 저장해 다른 앱에서 들을 수 있습니다. 앱이 화면에서 사라지면 녹음이 자동으로 끝납니다.</p>
+        <p className="text-[10px] text-gray-600 leading-snug px-1">녹음은 이 폰 안에만 보관됩니다. ⬇ 버튼으로 MP3 파일로 저장해 다른 앱에서 들을 수 있습니다. 앱이 화면에서 사라지면 녹음이 자동으로 끝납니다.</p>
       </div>
 
       {/* 맨 아래: 녹음 버튼 (항상 보임) */}

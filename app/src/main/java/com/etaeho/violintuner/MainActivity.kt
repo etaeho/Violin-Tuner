@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
 
     // ── 녹음 내보내기: 웹에서 VTNative.saveAudio(이름, 형식, base64) → 저장 위치 고르기 ──
     private var pendingAudio: ByteArray? = null
-    private val createAudioDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/webm")) { uri: Uri? ->
+    private val createAudioDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/mpeg")) { uri: Uri? ->
         val bytes = pendingAudio
         pendingAudio = null
         val ok = uri != null && bytes != null && runCatching {

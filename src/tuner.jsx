@@ -841,6 +841,33 @@ const FineStrip = ({ tuner, B, SC, height = 34, last }) => {
     </div>
   );
 };
+// 벨트용 세부 줄: 가운데 바늘은 고정, 눈금자가 센트만큼 밀림 → 초록 '0'을 바늘 아래로 가져오면 맞음 (1¢ = 폭의 2%, 보이는 범위 ±25¢)
+const SlideFineStrip = ({ tuner, B, SC, height = 34 }) => {
+  const active = tuner.isStarted && tuner.pitch > 0, inTune = active && Math.abs(tuner.cents) <= tuner.tolerance;
+  const rulerRef = useRef(null), fillRef = useRef(null);
+  const PC = 2;   // 1센트 = 폭의 2%
+  const fillCss = (c) => { const z = Math.max(0, Math.min(100, 50 - c * PC)); return { left: Math.min(50, z) + '%', width: Math.abs(z - 50) + '%' }; };
+  const f0 = useRollSpring(active ? tuner.centsExact : 0, (c) => {
+    if (rulerRef.current) rulerRef.current.style.transform = `translateX(${(-c * PC).toFixed(2)}%)`;
+    if (fillRef.current) Object.assign(fillRef.current.style, fillCss(c));
+  }, 380);   // 벨트와 같은 굴림
+  const ticks = [];
+  for (let c = -60; c <= 60; c++) { if (c % 5 && Math.abs(c) > 10) continue; ticks.push(c); }
+  return (
+    <div className="relative overflow-hidden" style={{ height, background: B.head, borderBottom: `1px solid ${B.line}` }}>
+      <div ref={rulerRef} className="absolute inset-0 will-change-transform" style={{ transform: `translateX(${-f0 * PC}%)` }}>
+        <i className="absolute top-1 -translate-x-1/2 rounded-sm" style={{ bottom: 15, left: '50%', width: `${tuner.tolerance * 2 * PC}%`, background: inTune ? 'rgba(74,252,157,.35)' : 'rgba(74,252,157,.15)' }}/>
+        {ticks.map(c => { const big = c % 10 === 0, mid = c % 5 === 0;
+          return <i key={c} className="absolute top-1 -translate-x-1/2" style={{ left: `${50 + c * PC}%`, width: c === 0 ? 3 : 1, height: c === 0 ? 18 : big ? 12 : mid ? 8 : 4, background: c === 0 ? B.ok : B.tick, opacity: mid ? 1 : 0.6 }}/>; })}
+        {ticks.filter(c => c % 10 === 0 && c).map(v => <span key={v} className="absolute bottom-0.5 -translate-x-1/2 font-mono font-black text-[10px] leading-none" style={{ left: `${50 + v * PC}%`, color: B.tick }}>{v > 0 ? '+' + v : v}</span>)}
+        <span className="absolute bottom-0 -translate-x-1/2 px-1.5 rounded font-mono font-black text-[10px] leading-[13px]" style={{ left: '50%', background: B.ok, color: '#000' }}>0</span>
+      </div>
+      {/* 0 ~ 바늘 사이 채움 (상태 색) + 고정 바늘 */}
+      <i ref={fillRef} className="absolute" style={{ top: height - 21, height: 6, ...fillCss(f0), background: SC, opacity: active ? 0.85 : 0, borderRadius: 3 }}/>
+      <i className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] rounded-full z-10" style={{ background: SC, boxShadow: active ? `0 0 6px ${SC}` : 'none', opacity: active ? 1 : 0.4 }}/>
+    </div>
+  );
+};
 // 음정 표시기 모듈 (벨트형): 큰 음·센트 칸 + 세부 음정 줄 — MainPitchMeter 'panel' (2번 탭 · 1번 탭 'meter' · 녹음 탭 · 지판 · 드론)
 const PitchPanel = ({ tuner, compact, swapColors }) => {
   const vintage = useVintage(), light = useTheme() === 'light';
@@ -868,9 +895,12 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
   // 스프링으로 부드럽게 + 목표 ±15센트 안이면 3배 확대
   const keyRefs = useRef({}), bandRef = useRef(null);
   const tolRef = useRef(tolerance); tolRef.current = tolerance;
+  const [bw, setBw] = useState(360);   // 벨트 폭 (칸 크기 = 폭 ÷ 보이는 음 수)
   const zoomT = active && Math.abs(cents) <= 15 ? 1 : 0;
   // 벨트(bare): 칸을 좁혀 음을 더 많이 보이게, 확대는 조금만
-  const SP = bare ? 70 : TAPE_SP, ZM = bare ? 0 : 2.5;   // 벨트: 확대 없이 칸 70px (한 화면 5음 정도, 지금 음을 크게)
+  const NV = compact ? 5 : 3;   // 벨트에 보이는 음 수: 세로 3음 · 가로 5음
+  const SP = bare ? Math.max(56, bw / NV) : TAPE_SP, ZM = bare ? 0 : 2.5;
+  const spRef = useRef(SP); spRef.current = SP;
   const place = ([sv, z]) => {
     if (bare) return;   // 벨트는 아래 굴러가는 스프링이 그림
     const sp = SP * (1 + ZM * z);
@@ -887,10 +917,15 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
   //  음이 바뀌면 사이 음들이 차례로 지나가며 도착(0.38초, 순간 이동 없음) · 가운데로 다가오는 만큼 글자가 점점 커지고 상태 색 ·
   //  양쪽은 좁아지며 뒤로 넘어감(원통 곡면) · 빨리 돌 땐 아주 약한 잔상
   const beltRef = useRef(null), textRefs = useRef({}), rollInfo = useRef({}), rollHidden = useRef({});
+  useEffect(() => {
+    if (!bare || !beltRef.current || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) setBw(o => Math.abs(o - w) > 2 ? w : o); });
+    ro.observe(beltRef.current); return () => ro.disconnect();
+  }, [bare]);
   const roll = (pos, vel) => {
     if (!bare) return;
-    const I = rollInfo.current, W = beltRef.current?.clientWidth || 360, R = W * 0.62;
-    const big = I.compact ? 44 : 58, small = I.compact ? 26 : 32, blur = Math.min(1.8, Math.abs(vel) * 0.1);
+    const I = rollInfo.current, W = beltRef.current?.clientWidth || 360, R = W * 0.62, SP = spRef.current;
+    const big = I.compact ? 54 : 80, small = I.compact ? 28 : 36, blur = Math.min(1.8, Math.abs(vel) * 0.1);
     const hidden = rollHidden.current;
     Object.entries(keyRefs.current).forEach(([k, el]) => {
       if (!el) return;
@@ -924,9 +959,10 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
     const st = !active ? 'idle' : inTune ? 'ok' : cents > 0 ? 'hi' : 'lo';
     const SC = { ok: B.ok, hi: '#ef4444', lo: '#3b82f6', idle: B.idle }[st];   // 상태 색 = 맞음/높음/낮음
     rollInfo.current = { active, SC, note: B.note, sharp: B.sharp, compact };
-    const R0 = 360 * 0.62;   // 처음 그릴 때만 쓰는 대략값 (다음 프레임부터 실제 폭으로)
+    const R0 = bw * 0.62;   // 처음 그릴 때만 쓰는 값 (다음 프레임부터 실제 폭으로)
+    const winW = Math.min(SP * 0.86, compact ? 120 : 150);   // 가운데 사각 창 = 칸 크기에 맞춤
     const belt = (
-      <div ref={beltRef} className="relative w-full overflow-hidden" style={{ height: compact ? 74 : 100, background: B.bg }}>
+      <div ref={beltRef} className="relative w-full overflow-hidden" style={{ height: compact ? 80 : 110, background: B.bg }}>
         {/* 허용 범위 */}
         <div ref={bandRef} className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2"
           style={{ width: `${(tolerance * 2 / 100) * SP}px`, background: inTune ? 'rgba(74,252,157,.28)' : 'rgba(74,252,157,.12)' }}/>
@@ -942,7 +978,7 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
                   background: c === 0 ? B.zero : B.tick, opacity: c % 10 === 0 ? 1 : 0.7 }}/>; })}
               <span ref={el => { if (el) textRefs.current[k] = el; else delete textRefs.current[k]; }} data-sharp={name[1] === '#' ? '1' : undefined}
                 data-col={name[1] === '#' ? B.sharp : B.note}
-                className="inline-block font-black leading-none" style={{ fontFamily: B.serif, fontSize: compact ? 26 : 32, color: name[1] === '#' ? B.sharp : B.note }}>
+                className="inline-block font-black leading-none" style={{ fontFamily: B.serif, fontSize: compact ? 28 : 36, color: name[1] === '#' ? B.sharp : B.note }}>
                 {name[0]}{name[1] === '#' ? '♯' : ''}<sub className="opacity-60 align-baseline" style={{ fontSize: '0.42em' }}>{oct}</sub>
               </span>
               {open && <i className="absolute bottom-1.5 w-2 h-2 rounded-full" style={{ background: B.dot }}/>}
@@ -957,7 +993,7 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
         <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] z-10" style={{ background: SC, boxShadow: `0 0 6px ${SC}`, opacity: active ? 0.55 : 0.35 }}/>
         {/* 지금 음 사각 창 (색 = 맞음/높음/낮음) */}
         <div className="absolute z-20 left-1/2 -translate-x-1/2 top-[18px] bottom-1.5 rounded-xl pointer-events-none"
-          style={{ width: compact ? 72 : 86, border: `3px solid ${SC}`, boxShadow: active ? `0 0 14px ${SC}88, inset 0 0 18px ${SC}33` : 'none' }}/>
+          style={{ width: winW, border: `3px solid ${SC}`, boxShadow: active ? `0 0 14px ${SC}88, inset 0 0 18px ${SC}33` : 'none' }}/>
       </div>
     );
     // 4현: 지금 소리를 내는 현 표시 (개방현 음이면 더 강하게)
@@ -975,7 +1011,7 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
         })}
       </div>
     );
-    return <div className="w-full shrink-0 rounded-lg overflow-hidden" style={B.frame}><PitchHead tuner={tuner} B={B} SC={SC} st={st} size={compact ? 0.72 : 1}/><FineStrip tuner={tuner} B={B} SC={SC} height={compact ? 28 : 34}/>{belt}{strings}</div>;
+    return <div className="w-full shrink-0 rounded-lg overflow-hidden" style={B.frame}><PitchHead tuner={tuner} B={B} SC={SC} st={st} size={compact ? 0.72 : 1}/><SlideFineStrip tuner={tuner} B={B} SC={SC} height={compact ? 30 : 36}/>{belt}{strings}</div>;
   }
   const tape = (
     <div className="relative w-full h-[92px] overflow-hidden rounded-lg"
