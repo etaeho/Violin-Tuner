@@ -79,6 +79,7 @@ const useTunerLogic = () => {
       if (document.visibilityState !== 'visible' || !settingsRef.current.onboarded || userStopRef.current || permDeniedRef.current || startingRef.current) return;
       const ctx = audioContextRef.current, st = streamRef.current;
       if (!st) { ensureMic(); return; }
+      vtKeepOtherAudio();
       const tr = st.getAudioTracks()[0];
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
       const ended = !tr || tr.readyState === 'ended' || (ctx && ctx.state === 'closed');
@@ -261,6 +262,7 @@ const useTunerLogic = () => {
         audio: { echoCancellation:false, autoGainControl:false, noiseSuppression:false }
       });
       streamRef.current = stream;
+      vtKeepOtherAudio(); setTimeout(vtKeepOtherAudio, 400); setTimeout(vtKeepOtherAudio, 1500);
       aliveAtRef.current = performance.now(); permDeniedRef.current = false;
       if (audioContextRef.current.state!=='running') await audioContextRef.current.resume().catch(() => {});
       analyserRef.current = audioContextRef.current.createAnalyser();

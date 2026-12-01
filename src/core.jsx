@@ -418,6 +418,8 @@ const useRollSpring = (target, onFrame, durMs = 380) => {
 
 // 저장 잠금: 백업을 가져올 때 새로고침 직전에 메모리의 옛 값이 덮어쓰지 않게
 const VT_STORAGE = { locked: false };
+// 다른 앱 음악이 줄어들지 않게: 마이크를 연 뒤 안드로이드를 '보통 모드'로 되돌림 (녹음용 에코 제거 마이크를 쓰는 동안 = __vtAecBusy 는 건드리지 않음)
+const vtKeepOtherAudio = () => { if (window.__vtAecBusy) return; try { window.VTNative?.keepOtherAudio?.(); } catch (_) {} };
 const vtSave = (k, v) => { if (VT_STORAGE.locked) return; try { localStorage.setItem(k, v); } catch (_) {} };
 const saveSettings = (v) => vtSave(SETTINGS_KEY, JSON.stringify(v));
 // 값이 바뀔 때마다 localStorage에 저장되고, 다음 실행 때 그대로 불러오는 useState

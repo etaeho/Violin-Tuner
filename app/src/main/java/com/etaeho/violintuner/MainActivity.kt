@@ -82,7 +82,18 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript("window.__vtSaved && window.__vtSaved($ok)", null)
     }
 
+    private val audioMgr by lazy { getSystemService(AUDIO_SERVICE) as android.media.AudioManager }
+
     inner class SaveBridge {
+        // 마이크를 열면 WebView가 폰을 '통화 모드'로 바꿔 다른 앱 음악 소리가 줄어듦 → 보통 모드로 되돌림
+        //  (녹음에 메트로놈 박 소리 넣기 = 에코 제거 마이크를 쓰는 동안은 웹에서 부르지 않음)
+        @JavascriptInterface
+        fun keepOtherAudio() {
+            runOnUiThread {
+                runCatching { if (audioMgr.mode != android.media.AudioManager.MODE_NORMAL) audioMgr.mode = android.media.AudioManager.MODE_NORMAL }
+            }
+        }
+
         // 화면 회전 (설정 ①): portrait = 세로 고정 · auto = 자동 회전(폰 설정의 회전 잠금 따름) · landscape = 가로 고정(좌우 뒤집기는 센서)
         @JavascriptInterface
         fun setOrientation(mode: String) {

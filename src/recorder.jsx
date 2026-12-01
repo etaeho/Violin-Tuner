@@ -99,6 +99,7 @@ const useRecorder = (tuner, metro, notify) => {
     }
     if (trackRef.current?.listener) tuner.noteListeners.delete(trackRef.current.listener);
     mixRef.current = null;
+    if (window.__vtAecBusy) { window.__vtAecBusy = false; setTimeout(vtKeepOtherAudio, 300); }
   };
 
   const start = async () => {
@@ -109,7 +110,9 @@ const useRecorder = (tuner, metro, notify) => {
     // 에코 제거 마이크: 폰 스피커로 나간 메트로놈 소리를 녹음에서 지움 (박 소리 넣기를 켰을 때, 못 열면 원래 마이크)
     let own = null;
     if (tuner.settings.recClicks) {
+      window.__vtAecBusy = true;
       try { own = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); } catch (_) { own = null; }
+      if (!own) { window.__vtAecBusy = false; vtKeepOtherAudio(); }
     }
     const t0 = performance.now();
     const tr = { t0, pts: [], onsets: [], lastPt: 0, lastNote: null, lastOn: 0 };
