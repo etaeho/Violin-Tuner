@@ -843,27 +843,36 @@ const FineStrip = ({ tuner, B, SC, height = 34, last }) => {
 };
 // 벨트용 세부 줄: 가운데 바늘은 고정, 눈금자가 센트만큼 밀림 → 초록 '0'을 바늘 아래로 가져오면 맞음 (1¢ = 폭의 2%, 보이는 범위 ±25¢)
 const SlideFineStrip = ({ tuner, B, SC, height = 34 }) => {
+  //  벨트와 같은 값(실제 음 높이 = 반음×100)으로 굴림 → 음이 바뀌어도 눈금이 되돌아가지 않고 벨트와 같은 쪽으로 계속 흐름
+  //  (눈금은 100¢마다 같은 모양: 음마다 초록 '0', 사이 ±10…±40 → 반음 경계에서 이어 붙여도 티가 안 남)
   const active = tuner.isStarted && tuner.pitch > 0, inTune = active && Math.abs(tuner.cents) <= tuner.tolerance;
   const rulerRef = useRef(null), fillRef = useRef(null);
   const PC = 2;   // 1센트 = 폭의 2%
-  const fillCss = (c) => { const z = Math.max(0, Math.min(100, 50 - c * PC)); return { left: Math.min(50, z) + '%', width: Math.abs(z - 50) + '%' }; };
-  const f0 = useRollSpring(active ? tuner.centsExact : 0, (c) => {
-    if (rulerRef.current) rulerRef.current.style.transform = `translateX(${(-c * PC).toFixed(2)}%)`;
-    if (fillRef.current) Object.assign(fillRef.current.style, fillCss(c));
+  const xRef = useRef(0);
+  if (active) xRef.current = 12 * Math.log2(tuner.pitch / tuner.a4Freq);   // 반음 단위 (벨트와 같은 값, 스프링도 같은 단위로)
+  const wrap = (x) => x - 100 * Math.round(x / 100);   // 가장 가까운 음 기준 센트 (−50~50)
+  const fillCss = (off) => { const z = Math.max(0, Math.min(100, 50 - off * PC)); return { left: Math.min(50, z) + '%', width: Math.abs(z - 50) + '%' }; };
+  const x0 = useRollSpring(xRef.current, (x, vel) => {
+    const off = wrap(x * 100);
+    // 큰 도약 중 아주 빨리 돌 땐 눈금이 거꾸로 도는 것처럼 보임(바퀴 착시) → 그 순간만 눈금을 흐리게
+    if (rulerRef.current) { rulerRef.current.style.transform = `translateX(${(-off * PC).toFixed(2)}%)`; rulerRef.current.style.opacity = Math.max(0.15, Math.min(1, 1 - (Math.abs(vel) - 8) / 14)).toFixed(2); }
+    if (fillRef.current) Object.assign(fillRef.current.style, fillCss(off));
   }, 380);   // 벨트와 같은 굴림
+  const off0 = wrap(x0 * 100);
   const ticks = [];
-  for (let c = -60; c <= 60; c++) { if (c % 5 && Math.abs(c) > 10) continue; ticks.push(c); }
+  for (let c = -125; c <= 125; c++) { const r = wrap(c); if (r % 5 && Math.abs(r) > 10) continue; ticks.push(c); }
   return (
     <div className="relative overflow-hidden" style={{ height, background: B.head, borderBottom: `1px solid ${B.line}` }}>
-      <div ref={rulerRef} className="absolute inset-0 will-change-transform" style={{ transform: `translateX(${-f0 * PC}%)` }}>
-        <i className="absolute top-1 -translate-x-1/2 rounded-sm" style={{ bottom: 15, left: '50%', width: `${tuner.tolerance * 2 * PC}%`, background: inTune ? 'rgba(74,252,157,.35)' : 'rgba(74,252,157,.15)' }}/>
-        {ticks.map(c => { const big = c % 10 === 0, mid = c % 5 === 0;
-          return <i key={c} className="absolute top-1 -translate-x-1/2" style={{ left: `${50 + c * PC}%`, width: c === 0 ? 3 : 1, height: c === 0 ? 18 : big ? 12 : mid ? 8 : 4, background: c === 0 ? B.ok : B.tick, opacity: mid ? 1 : 0.6 }}/>; })}
-        {ticks.filter(c => c % 10 === 0 && c).map(v => <span key={v} className="absolute bottom-0.5 -translate-x-1/2 font-mono font-black text-[10px] leading-none" style={{ left: `${50 + v * PC}%`, color: B.tick }}>{v > 0 ? '+' + v : v}</span>)}
-        <span className="absolute bottom-0 -translate-x-1/2 px-1.5 rounded font-mono font-black text-[10px] leading-[13px]" style={{ left: '50%', background: B.ok, color: '#000' }}>0</span>
+      <div ref={rulerRef} className="absolute inset-0 will-change-transform" style={{ transform: `translateX(${-off0 * PC}%)` }}>
+        {[-100, 0, 100].map(z => <i key={'b' + z} className="absolute top-1 -translate-x-1/2 rounded-sm" style={{ bottom: 15, left: `${50 + z * PC}%`, width: `${tuner.tolerance * 2 * PC}%`, background: inTune ? 'rgba(74,252,157,.35)' : 'rgba(74,252,157,.15)' }}/>)}
+        {ticks.map(c => { const r = wrap(c), big = r % 10 === 0, mid = r % 5 === 0;
+          return <i key={c} className="absolute top-1 -translate-x-1/2" style={{ left: `${50 + c * PC}%`, width: r === 0 ? 3 : 1, height: r === 0 ? 18 : big ? 12 : mid ? 8 : 4, background: r === 0 ? B.ok : B.tick, opacity: mid ? 1 : 0.6 }}/>; })}
+        {ticks.filter(c => { const r = wrap(c); return r % 10 === 0 && r && Math.abs(r) < 50; }).map(c => { const r = wrap(c);
+          return <span key={'l' + c} className="absolute bottom-0.5 -translate-x-1/2 font-mono font-black text-[10px] leading-none" style={{ left: `${50 + c * PC}%`, color: B.tick }}>{r > 0 ? '+' + r : r}</span>; })}
+        {[-100, 0, 100].map(z => <span key={'z' + z} className="absolute bottom-0 -translate-x-1/2 px-1.5 rounded font-mono font-black text-[10px] leading-[13px]" style={{ left: `${50 + z * PC}%`, background: B.ok, color: '#000' }}>0</span>)}
       </div>
-      {/* 0 ~ 바늘 사이 채움 (상태 색) + 고정 바늘 */}
-      <i ref={fillRef} className="absolute" style={{ top: height - 21, height: 6, ...fillCss(f0), background: SC, opacity: active ? 0.85 : 0, borderRadius: 3 }}/>
+      {/* 가장 가까운 0 ~ 바늘 사이 채움 (상태 색) + 고정 바늘 */}
+      <i ref={fillRef} className="absolute" style={{ top: height - 21, height: 6, ...fillCss(off0), background: SC, opacity: active ? 0.85 : 0, borderRadius: 3 }}/>
       <i className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] rounded-full z-10" style={{ background: SC, boxShadow: active ? `0 0 6px ${SC}` : 'none', opacity: active ? 1 : 0.4 }}/>
     </div>
   );
