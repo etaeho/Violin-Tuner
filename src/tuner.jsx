@@ -842,7 +842,7 @@ const FineStrip = ({ tuner, B, SC, height = 34, last }) => {
   );
 };
 // 벨트용 세부 줄: 가운데 바늘은 고정, 눈금자가 센트만큼 밀림 → 초록 '0'을 바늘 아래로 가져오면 맞음 (1¢ = 폭의 2%, 보이는 범위 ±25¢)
-const SlideFineStrip = ({ tuner, B, SC, height = 34 }) => {
+const SlideFineStrip = ({ tuner, B, SC, height = 34, one }) => {   // one: 벨트와 한 줄(고정 창 하나) — 자기 바늘·채움 없이 벨트 바탕
   //  벨트와 같은 값(실제 음 높이 = 반음×100)으로 굴림 → 음이 바뀌어도 눈금이 되돌아가지 않고 벨트와 같은 쪽으로 계속 흐름
   //  (눈금은 100¢마다 같은 모양: 음마다 초록 '0', 사이 ±10…±40 → 반음 경계에서 이어 붙여도 티가 안 남)
   const active = tuner.isStarted && tuner.pitch > 0, inTune = active && Math.abs(tuner.cents) <= tuner.tolerance;
@@ -862,7 +862,7 @@ const SlideFineStrip = ({ tuner, B, SC, height = 34 }) => {
   const ticks = [];
   for (let c = -125; c <= 125; c++) { const r = wrap(c); if (r % 5 && Math.abs(r) > 10) continue; ticks.push(c); }
   return (
-    <div className="relative overflow-hidden" style={{ height, background: B.head, borderBottom: `1px solid ${B.line}` }}>
+    <div className="relative overflow-hidden" style={{ height, background: one ? B.bg : B.head, borderBottom: `1px solid ${B.line}` }}>
       <div ref={rulerRef} className="absolute inset-0 will-change-transform" style={{ transform: `translateX(${-off0 * PC}%)` }}>
         {[-100, 0, 100].map(z => <i key={'b' + z} className="absolute top-1 -translate-x-1/2 rounded-sm" style={{ bottom: 15, left: `${50 + z * PC}%`, width: `${tuner.tolerance * 2 * PC}%`, background: inTune ? 'rgba(74,252,157,.35)' : 'rgba(74,252,157,.15)' }}/>)}
         {ticks.map(c => { const r = wrap(c), big = r % 10 === 0, mid = r % 5 === 0;
@@ -872,8 +872,10 @@ const SlideFineStrip = ({ tuner, B, SC, height = 34 }) => {
         {[-100, 0, 100].map(z => <span key={'z' + z} className="absolute bottom-0 -translate-x-1/2 px-1.5 rounded font-mono font-black text-[10px] leading-[13px]" style={{ left: `${50 + z * PC}%`, background: B.ok, color: '#000' }}>0</span>)}
       </div>
       {/* 가장 가까운 0 ~ 바늘 사이 채움 (상태 색) + 고정 바늘 */}
-      <i ref={fillRef} className="absolute" style={{ top: height - 21, height: 6, ...fillCss(off0), background: SC, opacity: active ? 0.85 : 0, borderRadius: 3 }}/>
-      <i className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] rounded-full z-10" style={{ background: SC, boxShadow: active ? `0 0 6px ${SC}` : 'none', opacity: active ? 1 : 0.4 }}/>
+      {!one && <i ref={fillRef} className="absolute" style={{ top: height - 21, height: 6, ...fillCss(off0), background: SC, opacity: active ? 0.85 : 0, borderRadius: 3 }}/>}
+      {!one && <i className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] rounded-full z-10" style={{ background: SC, boxShadow: active ? `0 0 6px ${SC}` : 'none', opacity: active ? 1 : 0.4 }}/>}
+      {/* 벨트와 같은 원통 그림자 (양쪽 끝) */}
+      {one && <div className="absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(90deg,${B.bg} 0%,transparent 22%,transparent 78%,${B.bg} 100%)` }}/>}
     </div>
   );
 };
@@ -999,10 +1001,6 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
         <div className="absolute inset-0 pointer-events-none" style={{ background: light ? 'linear-gradient(180deg,rgba(0,0,0,.07),transparent 24%,rgba(255,255,255,.5) 46%,transparent 62%,rgba(0,0,0,.08))'
           : vintage ? 'linear-gradient(180deg,rgba(60,40,20,.22),transparent 24%,rgba(255,255,255,.18) 46%,transparent 62%,rgba(60,40,20,.25))'
           : 'linear-gradient(180deg,rgba(0,0,0,.5),transparent 24%,rgba(255,255,255,.05) 46%,transparent 62%,rgba(0,0,0,.55))' }}/>
-        <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] z-10" style={{ background: SC, boxShadow: `0 0 6px ${SC}`, opacity: active ? 0.55 : 0.35 }}/>
-        {/* 지금 음 사각 창 (색 = 맞음/높음/낮음) */}
-        <div className="absolute z-20 left-1/2 -translate-x-1/2 top-[18px] bottom-1.5 rounded-xl pointer-events-none"
-          style={{ width: winW, border: `3px solid ${SC}`, boxShadow: active ? `0 0 14px ${SC}88, inset 0 0 18px ${SC}33` : 'none' }}/>
       </div>
     );
     // 4현: 지금 소리를 내는 현 표시 (개방현 음이면 더 강하게)
@@ -1020,7 +1018,13 @@ const NoteTape = ({ tuner, showMic, bare, compact }) => {   // compact: 가로 �
         })}
       </div>
     );
-    return <div className="w-full shrink-0 rounded-lg overflow-hidden" style={B.frame}><PitchHead tuner={tuner} B={B} SC={SC} st={st} size={compact ? 0.72 : 1}/><SlideFineStrip tuner={tuner} B={B} SC={SC} height={compact ? 30 : 36}/>{belt}{strings}</div>;
+    return <div className="w-full shrink-0 rounded-lg overflow-hidden" style={B.frame}><PitchHead tuner={tuner} B={B} SC={SC} st={st} size={compact ? 0.72 : 1}/><div className="relative">
+      <SlideFineStrip tuner={tuner} B={B} SC={SC} height={compact ? 30 : 36} one/>{belt}
+      {/* 한 줄 고정 창 (시안 B): 세부 줄 위부터 벨트 아래까지 이어진 창 하나 + 가운데 바늘 — 이 둘은 움직이지 않고 그 뒤로 전체가 흐름 */}
+      <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] z-10 pointer-events-none" style={{ background: SC, boxShadow: active ? `0 0 6px ${SC}` : 'none', opacity: active ? 0.85 : 0.4 }}/>
+      <div className="absolute z-20 left-1/2 -translate-x-1/2 top-[3px] bottom-[3px] rounded-2xl pointer-events-none"
+        style={{ width: winW, border: `3px solid ${SC}`, background: active ? `${SC}12` : 'transparent', boxShadow: active ? `0 0 14px ${SC}88, inset 0 0 18px ${SC}33` : 'none' }}/>
+    </div>{strings}</div>;
   }
   const tape = (
     <div className="relative w-full h-[92px] overflow-hidden rounded-lg"
