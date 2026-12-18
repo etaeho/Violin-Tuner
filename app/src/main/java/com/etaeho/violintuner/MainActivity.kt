@@ -13,6 +13,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.RenderProcessGoneDetail
+import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import java.io.File
@@ -31,6 +32,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebViewAssetLoader
@@ -168,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         installCrashHandler()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        WebView.setWebContentsDebuggingEnabled(true) // PC 크롬 chrome://inspect 로 디버깅 가능
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) // 개발 빌드만 PC 크롬 chrome://inspect 로 디버깅 가능
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(
@@ -228,7 +231,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        setContentView(webView)
+        // Android 15+ 는 앱 화면이 상태줄·내비게이션 막대 밑까지 깔린다 → 그만큼 안쪽으로 밀어 겹치지 않게 (키보드 포함)
+        val container = FrameLayout(this).apply {
+            setBackgroundColor(0xFF000000.toInt())
+            addView(webView)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+            val b = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        setContentView(container)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

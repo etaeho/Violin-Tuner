@@ -13,14 +13,17 @@ val copyWebAssets by tasks.registering(Sync::class) {
     into(webAssetsDir)
 }
 
+// 플레이 스토어 업로드 키. 값은 레포에 넣지 않고 환경 변수(GitHub Secrets)로만 받는다.
+val uploadKeystore: String? = System.getenv("UPLOAD_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.etaeho.violintuner"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.etaeho.violintuner"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         // CI 빌드 번호가 올라가면 versionCode도 올라가서 덮어쓰기 설치가 된다.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
@@ -34,6 +37,14 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -42,8 +53,13 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // 업로드 키가 없으면 서명하지 않는다 (공개된 디버그 키로 출시 빌드가 나가지 않게)
+            signingConfig = signingConfigs.findByName("upload")
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     sourceSets["main"].assets.srcDir(webAssetsDir)

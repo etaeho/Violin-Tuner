@@ -3,6 +3,7 @@ name: Android APK
 # 어느 브랜치든 push 하면 APK를 빌드해서
 # 1) Actions 아티팩트로 올리고
 # 2) "dev" 프리릴리스에 violin-tuner.apk 로 덮어써서 폰에서 고정 링크로 바로 받을 수 있게 한다.
+# 3) 업로드 키 Secrets 가 있으면 플레이 스토어용 AAB(서명됨)도 아티팩트로 올린다.
 on:
   push:
   workflow_dispatch:
@@ -40,6 +41,31 @@ jobs:
         with:
           name: violin-tuner-${{ github.run_number }}
           path: violin-tuner.apk
+
+      - name: Build Play Store AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$UPLOAD_KEYSTORE_FILE"
+          else
+            echo "::notice::업로드 키 Secrets 없음 → 서명 없이 빌드만 확인 (AAB는 올리지 않음)"
+          fi
+          ./gradlew bundleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/upload.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            cp app/build/outputs/bundle/release/app-release.aab violin-tuner.aab
+            jarsigner -verify violin-tuner.aab | grep -q "jar verified"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: violin-tuner-play-${{ github.run_number }}
+          path: violin-tuner.aab
+          if-no-files-found: ignore
 
       - name: Publish to "dev" pre-release
         env:

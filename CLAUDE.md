@@ -65,6 +65,12 @@
 3. 폰에서 https://github.com/etaeho/Violin-Tuner/releases/download/dev/violin-tuner.apk 받아 설치
    (고정 디버그 키로 서명 → 기존 앱 위에 덮어쓰기 설치됨)
 
+## 플레이 스토어 빌드
+- 같은 워크플로가 `bundleRelease`도 돌린다. Secrets `UPLOAD_KEYSTORE_BASE64` · `UPLOAD_KEYSTORE_PASSWORD` · `UPLOAD_KEY_ALIAS`가 있으면
+  서명한 AAB를 아티팩트 `violin-tuner-play-번호`로 올리고, 없으면 빌드만 확인한다.
+- **업로드 키(.jks)와 비밀번호는 레포에 넣지 말 것** (공개 저장소).
+- 웹뷰 원격 디버깅은 개발 빌드에서만 켜진다(`BuildConfig.DEBUG`).
+
 ## 주의
 - 이 클라우드 환경에는 Android SDK가 없어 로컬 빌드 불가. 빌드 검증은 GitHub Actions 결과로 확인.
 - `app/debug.keystore`는 업데이트 설치용 고정 디버그 키. 삭제/재생성하면 폰에서 앱을 지우고 다시 깔아야 함.

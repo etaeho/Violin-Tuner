@@ -10,3 +10,7 @@ captures/
 
 # v2 브랜치 작업 폴더 (이 브랜치에서는 사용 안 함)
 web/
+
+# 서명 키 (app/debug.keystore 만 예외로 이미 추적 중)
+*.jks
+*.aab
